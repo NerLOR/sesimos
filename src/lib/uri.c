@@ -78,7 +78,7 @@ int uri_init(http_uri *uri, const char *webroot, char *uri_str, int dir_mode) {
     if (strcontains(uri->req_path, "/../") || strcontains(uri->req_path, "/./"))
         return 2;
 
-    size = (long) strlen(uri->req_path) + 1;
+    size = (long) strlen(uri->req_path) + 2;
     uri->path = malloc(size);
     uri->pathinfo = malloc(size);
 

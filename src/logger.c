@@ -90,7 +90,9 @@ void logmsgf(log_lvl_t level, const char *restrict format, ...) {
     void *prefix = pthread_getspecific(key_prefix);
     if (prefix == NULL && global_prefix[0] != 0) prefix = global_prefix;
 
+#ifndef DEBUG
     if (!alive) {
+#endif
         // no logger thread running
         // simply write to stdout without synchronization
         printf("%s" LOG_PREFIX "%s%s ", color,
@@ -100,6 +102,7 @@ void logmsgf(log_lvl_t level, const char *restrict format, ...) {
                (prefix != NULL) ? (char *) prefix : "");
         vprintf(buf, args);
         printf("\n");
+#ifndef DEBUG
     } else {
         // wait for free slot in buffer
         while (sem_wait(&sem_buf_free) != 0) {
@@ -156,6 +159,7 @@ void logmsgf(log_lvl_t level, const char *restrict format, ...) {
         // unlock slot in buffer for logger
         sem_post(&sem_buf_used);
     }
+#endif
 
     // cleanup
     va_end(args);
