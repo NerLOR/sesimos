@@ -16,6 +16,7 @@
 #define BLD_STR "\x1B[1m"
 #define WRN_STR "\x1B[1;33m"
 #define BLUE_STR "\x1B[34m"
+#define YELLOW_STR "\x1B[33m"
 #define HTTP_STR "\x1B[1;31m"
 #define HTTPS_STR "\x1B[1;32m"
 

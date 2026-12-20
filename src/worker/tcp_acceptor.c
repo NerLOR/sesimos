@@ -61,9 +61,9 @@ static int tcp_acceptor(client_ctx_t *ctx) {
         ctx->socket.s_addr = ctx->_s_addr;
     }
 
-    sprintf(ctx->log_prefix, "[%s%4i%s][%s][%*s][%5i]%s", (int) ctx->socket.enc ? HTTPS_STR : HTTP_STR,
+    sprintf(ctx->log_prefix, "[%s%4i%s][%s][%*s][%s%5i%s]%s", (int) ctx->socket.enc ? HTTPS_STR : HTTP_STR,
             ntohs(server_addr.sin6_port), CLR_STR, ctx->cid_str, ADDRSTRLEN, ctx->socket.addr,
-            ntohs(ctx->socket._addr.ipv6.sin6_port), CLR_STR);
+            ntohs(ctx->socket._addr.ipv6.sin6_port) < 32768 ? YELLOW_STR : "", ntohs(ctx->socket._addr.ipv6.sin6_port), CLR_STR, CLR_STR);
 
     logger_set_prefix("[%*s]%s", ADDRSTRLEN, ctx->socket.s_addr, ctx->log_prefix);
 
