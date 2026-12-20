@@ -166,6 +166,13 @@ static int request_handler(client_ctx_t *ctx) {
         return 0;
     }
 
+    ctx->conf = get_host_config(ctx->req_host);
+    if (ctx->conf == NULL) {
+        res->status = http_get_status(421);
+        strcpy(ctx->err_msg, "The requested host name is not configured on the server.");
+        return 0;
+    }
+
     int retry_after;
     if ((retry_after = bouncer_authorize(ctx->cid)) != 0) {
         debug("Client rejected");
@@ -176,13 +183,6 @@ static int request_handler(client_ctx_t *ctx) {
             snprintf(ctx->err_msg, sizeof(ctx->err_msg), "Try again in %i minutes.", retry_after / 60);
         }
         ctx->s_keep_alive = 0;
-        return 0;
-    }
-
-    ctx->conf = get_host_config(ctx->req_host);
-    if (ctx->conf == NULL) {
-        res->status = http_get_status(421);
-        strcpy(ctx->err_msg, "The requested host name is not configured on the server.");
         return 0;
     }
 
@@ -448,6 +448,31 @@ void request_complete(client_ctx_t *ctx) {
                 base64_decode(auth + 6, strlen(auth) - 6, user, NULL);
                 char *col = strchr(user, ':');
                 if (col != NULL) col[0] = 0;
+            } else if (auth != NULL && strstarts(auth, "Bearer ")) {
+                const char *per1 = strchr(auth, '.');
+                if (per1 != NULL && per1[1] != 0 && (per1 - auth - 7) / 4 * 3 < sizeof(user) - 1) {
+                    base64_decode(auth + 7, per1 - auth - 7, user, NULL);
+                    if (user[0] == '{') {
+                        const char *per2 = strchr(per1 + 1, '.');
+                        if (per2 != NULL && per2[1] != 0 && (per2 - per1 - 1) / 4 * 3 < sizeof(user) - 1) {
+                            base64_decode(per1 + 1, per2 - per1 - 1, user, NULL);
+                            if (user[0] == '{' && per2[1] != 0) {
+                                const char *per3 = strchr(per2 + 1, '.');
+                                if (per3 == NULL || per3[1] == 0) user[0] = 0;
+                            } else {
+                                user[0] = 0;
+                            }
+                        } else {
+                            user[0] = 0;
+                        }
+                    } else {
+                        user[0] = 0;
+                    }
+                }
+            }
+            for (int i = 0; user[i] != 0; i++) {
+                if (user[i] == '\n' || user[i] == '\r' || user[i] == '\t') user[i] = ' ';
+                else if (user[i] < 0x20 || user[i] == 0x7f) user[i] = 0;
             }
             const char *ref = http_get_header_field(&ctx->req.hdr, "Referer");
             const char *ua = http_get_header_field(&ctx->req.hdr, "User-Agent");
@@ -456,7 +481,7 @@ void request_complete(client_ctx_t *ctx) {
             const long len = ctx->content_length <= 0 ? ctx->transferred_length : ctx->content_length;
 
             fprintf(log, "%s %s %s [%s] \"%s %s HTTP/%s\" %i %li %s%s%s %s%s%s %s%s%s %s%s%s\n",
-                ctx->socket.addr, "-", user[0] != 0 ? user : "-", buf,
+                ctx->socket.addr, ctx->host[0] != 0 ? ctx->host : "-", user[0] != 0 ? user : "-", buf,
                 ctx->req.method, ctx->req.uri, ctx->req.version, ctx->res.status->code, len,
                 loc != NULL ? "\"" : "", loc != NULL ? loc : "-", loc != NULL ? "\"" : "",
                 type != NULL ? "\"" : "", type != NULL ? type : "-", type != NULL ? "\"" : "",
