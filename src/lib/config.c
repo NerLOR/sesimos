@@ -45,6 +45,7 @@ static int config_parse_line(char *line, char *section, int *i, int *j) {
             while (ptr[l] != ' ' && ptr[l] != '\t' && ptr[l] != ']') l++;
             if (l == 0) return -1;
             snprintf(config.hosts[*i].name, sizeof(config.hosts[*i].name), "%.*s", l, ptr);
+            config.hosts[*i].bouncer = CONFIG_BOUNCER_DEFAULT;
             ++(*i);
             *section = 'h';
         } else if (strncmp(ptr, "cert", 4) == 0 && (ptr[4] == ' ' || ptr[4] == '\t')) {
@@ -123,6 +124,10 @@ static int config_parse_line(char *line, char *section, int *i, int *j) {
             } else {
                 hc->type = CONFIG_TYPE_REDIRECT;
             }
+        } else if (len > 8 && strncmp(ptr, "bouncer", 7) == 0 && (ptr[7] == ' ' || ptr[7] == '\t')) {
+            source = ptr + 7;
+            target = NULL;
+            mode = 4;
         } else if (streq(ptr, "http")) {
             if (hc->type != 0 && hc->type != CONFIG_TYPE_REVERSE_PROXY) {
                 return -1;
@@ -173,6 +178,18 @@ static int config_parse_line(char *line, char *section, int *i, int *j) {
             }
         } else {
             hc->redirect.status_code = 303;
+        }
+    } else if (mode == 4) {
+        if (streq(source, "off")) {
+            hc->bouncer = CONFIG_BOUNCER_OFF;
+        } else if (streq(source, "lax")) {
+            hc->bouncer = CONFIG_BOUNCER_LAX;
+        } else if (streq(source, "default")) {
+            hc->bouncer = CONFIG_BOUNCER_DEFAULT;
+        } else if (streq(source, "strict")) {
+            hc->bouncer = CONFIG_BOUNCER_STRICT;
+        } else {
+            return -1;
         }
     }
 

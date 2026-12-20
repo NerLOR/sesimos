@@ -40,17 +40,6 @@ static int tcp_acceptor(client_ctx_t *ctx) {
     } else {
         ctx->socket.addr = ctx->_c_addr;
     }
-    ctx->cid = bouncer_get_cid(&ctx->socket._addr.ipv6);
-    if (ctx->cid == -1) {
-        ctx->cid_str[0] = ' ';
-        ctx->cid_str[1] = ' ';
-        ctx->cid_str[2] = ' ';
-        ctx->cid_str[3] = ' ';
-        ctx->cid_str[4] = ' ';
-        ctx->cid_str[5] = 0;
-    } else {
-        snprintf(ctx->cid_str, sizeof(ctx->cid_str), "%05x", ctx->cid);
-    }
 
     socklen_t len = sizeof(server_addr);
     getsockname(ctx->socket.socket, (struct sockaddr *) &server_addr, &len);
@@ -61,12 +50,6 @@ static int tcp_acceptor(client_ctx_t *ctx) {
         ctx->socket.s_addr = ctx->_s_addr;
     }
 
-    sprintf(ctx->log_prefix, "[%s%4i%s][%s][%*s][%s%5i%s]%s", (int) ctx->socket.enc ? HTTPS_STR : HTTP_STR,
-            ntohs(server_addr.sin6_port), CLR_STR, ctx->cid_str, ADDRSTRLEN, ctx->socket.addr,
-            ntohs(ctx->socket._addr.ipv6.sin6_port) < 32768 ? YELLOW_STR : "", ntohs(ctx->socket._addr.ipv6.sin6_port), CLR_STR, CLR_STR);
-
-    logger_set_prefix("[%*s]%s", ADDRSTRLEN, ctx->socket.s_addr, ctx->log_prefix);
-
     sock *client = &ctx->socket;
     ctx->cnx_s = clock_micros();
 
@@ -74,6 +57,25 @@ static int tcp_acceptor(client_ctx_t *ctx) {
 
     ctx->cc[0] = 0;
     geoip_lookup_country(&client->_addr.sock, ctx->cc);
+
+    ctx->cid = bouncer_get_cid(&ctx->socket._addr.ipv6, ctx->host);
+    if (ctx->cid == -1) {
+        ctx->cid_str[0] = ' ';
+        ctx->cid_str[1] = ' ';
+        ctx->cid_str[2] = ' ';
+        ctx->cid_str[3] = ' ';
+        ctx->cid_str[4] = ' ';
+        ctx->cid_str[5] = ' ';
+        ctx->cid_str[6] = 0;
+    } else {
+        snprintf(ctx->cid_str, sizeof(ctx->cid_str), "%06x", ctx->cid & 0xffffff);
+    }
+
+    sprintf(ctx->log_prefix, "[%s%4i%s][%s][%*s][%s%5i%s]%s", (int) ctx->socket.enc ? HTTPS_STR : HTTP_STR,
+            ntohs(server_addr.sin6_port), CLR_STR, ctx->cid_str, ADDRSTRLEN, ctx->socket.addr,
+            ntohs(ctx->socket._addr.ipv6.sin6_port) < 32768 ? YELLOW_STR : "", ntohs(ctx->socket._addr.ipv6.sin6_port), CLR_STR, CLR_STR);
+
+    logger_set_prefix("[%*s]%s", ADDRSTRLEN, ctx->socket.s_addr, ctx->log_prefix);
 
     info("Connection accepted from %s %s%s%s[%s]", ctx->socket.addr, ctx->host[0] != 0 ? "(" : "",
          ctx->host[0] != 0 ? ctx->host : "", ctx->host[0] != 0 ? ") " : "",

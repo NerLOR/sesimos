@@ -173,17 +173,19 @@ static int request_handler(client_ctx_t *ctx) {
         return 0;
     }
 
-    int retry_after;
-    if ((retry_after = bouncer_authorize(ctx->cid)) != 0) {
-        debug("Client rejected");
-        res->status = http_get_status(429);
-        if (retry_after > 0) {
-            snprintf(buf0, sizeof(buf0), "%i", retry_after);
-            http_add_header_field(&res->hdr, "Retry-After", buf0);
-            snprintf(ctx->err_msg, sizeof(ctx->err_msg), "Try again in %i minutes.", retry_after / 60);
+    if (ctx->conf->bouncer != CONFIG_BOUNCER_OFF) {
+        int retry_after;
+        if ((retry_after = bouncer_authorize(ctx->cid, ctx->conf->bouncer)) != 0) {
+            debug("Client rejected");
+            res->status = http_get_status(429);
+            if (retry_after > 0) {
+                snprintf(buf0, sizeof(buf0), "%i", retry_after);
+                http_add_header_field(&res->hdr, "Retry-After", buf0);
+                snprintf(ctx->err_msg, sizeof(ctx->err_msg), "Try again in %i minutes.", retry_after / 60);
+            }
+            ctx->s_keep_alive = 0;
+            return 0;
         }
-        ctx->s_keep_alive = 0;
-        return 0;
     }
 
     http_uri *uri = &ctx->uri;

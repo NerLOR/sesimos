@@ -20,6 +20,11 @@
 #define CONFIG_TYPE_REVERSE_PROXY 2
 #define CONFIG_TYPE_REDIRECT 3
 
+#define CONFIG_BOUNCER_OFF 0
+#define CONFIG_BOUNCER_LAX 1
+#define CONFIG_BOUNCER_DEFAULT 2
+#define CONFIG_BOUNCER_STRICT 3
+
 #ifndef DEFAULT_CONFIG_FILE
 #   define DEFAULT_CONFIG_FILE "/etc/sesimos/server.conf"
 #endif
@@ -30,6 +35,7 @@ typedef struct {
     char name[256];
     char cert_name[256];
     int cert;
+    int bouncer;
     cache_t *cache;
     union {
         struct {
