@@ -163,7 +163,7 @@ int sock_reverse_lookup(const sock *s, char *host, size_t host_size) {
     memset(host, 0, host_size);
 
     int ret;
-    if ((ret = getnameinfo(&s->_addr.sock, sizeof(s->_addr), host, host_size, NULL, 0, 0)) != 0) {
+    if ((ret = getnameinfo(&s->_addr.sock, sizeof(s->_addr), host, host_size, NULL, 0, NI_NAMEREQD)) != 0) {
         if (ret == EAI_NONAME) {
             return 0;
         } else {
