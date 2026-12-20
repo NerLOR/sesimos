@@ -107,7 +107,7 @@ static int tcp_acceptor(client_ctx_t *ctx) {
     return 0;
 }
 
-void tcp_close(client_ctx_t *ctx) {
+void tcp_pre_close(client_ctx_t *ctx) {
     errno = 0;
     logger_set_prefix("[%*s]%s", ADDRSTRLEN, ctx->socket.s_addr, ctx->log_prefix);
 
@@ -116,6 +116,10 @@ void tcp_close(client_ctx_t *ctx) {
     ctx->cnx_e = clock_micros();
     char buf[32];
     info("Connection closed (%s)", format_duration(ctx->cnx_e - ctx->cnx_s, buf));
+}
 
+void tcp_close(client_ctx_t *ctx) {
+    if (ctx->socket.socket != -1)
+        tcp_pre_close(ctx);
     server_free_client(ctx);
 }

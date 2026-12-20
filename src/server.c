@@ -212,8 +212,9 @@ static void terminate_gracefully(int sig) {
     proxy_close_all();
 
     debug("Closing client connections...");
-    while (list_size(clients) > 0)
-        tcp_close(clients[0]);
+    for (int i = 0; i < list_size(clients); i++) {
+        tcp_pre_close(clients[i]);
+    }
     logger_set_prefix("");
 
     debug("Stopping async loop...");

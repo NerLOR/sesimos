@@ -12,7 +12,7 @@ default: bin bin/lib bin/worker bin/res bin/sesimos
 prod: CFLAGS += -O3
 prod: default
 
-debug: CFLAGS += -Wall -pedantic -DDEBUG
+debug: CFLAGS += -Wall -pedantic -DDEBUG -fsanitize=address
 debug: default
 
 debian: CFLAGS += $(DEBIAN_OPTS)

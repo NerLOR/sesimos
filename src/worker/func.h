@@ -49,7 +49,7 @@ typedef struct {
 typedef struct {
     client_ctx_t *client;
     sock *socket;
-    void *other;
+    volatile void *other;
 } ws_ctx_t;
 
 typedef struct {
@@ -83,6 +83,8 @@ int respond(client_ctx_t *ctx);
 void request_complete(client_ctx_t *ctx);
 
 void timeout_request(client_ctx_t *ctx);
+
+void tcp_pre_close(client_ctx_t *ctx);
 
 void tcp_close(client_ctx_t *ctx);
 

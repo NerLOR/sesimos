@@ -254,10 +254,14 @@ long sock_recv(sock *s, void *buf, unsigned long len, int flags) {
 
     long ret;
     if (s->enc) {
+        if (s->ssl == NULL) {
+            errno = ECONNRESET;
+            return -1;
+        }
         int (*func)(SSL *, void *, int) = (flags & MSG_PEEK) ? SSL_peek : SSL_read;
         ret = func(s->ssl, buf, (int) len);
         if (ret <= 0) sock_error(s, (int) ret);
-    } else  if (s->pipe) {
+    } else if (s->pipe) {
         if (flags & ~MSG_WAITALL) {
             errno = EINVAL;
             return -1;
@@ -377,9 +381,10 @@ long sock_splice_chunked(sock *dst, sock *src, void *buf, unsigned long buf_len,
 int sock_close(sock *s) {
     int e = errno;
     if (s->ssl != NULL) {
-        SSL_shutdown(s->ssl);
-        SSL_free(s->ssl);
+        SSL *ssl = s->ssl;
         s->ssl = NULL;
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
     }
     if (s->socket != -1) close(s->socket);
     s->socket = -1;

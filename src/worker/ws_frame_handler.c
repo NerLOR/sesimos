@@ -14,7 +14,11 @@
 #include "../lib/utils.h"
 
 #include <errno.h>
+#include <semaphore.h>
 #include <string.h>
+
+volatile int ws_sem_init = 0;
+static sem_t sem_close_lock;
 
 static int ws_frame_handler(ws_ctx_t *ctx);
 
@@ -35,9 +39,14 @@ void ws_frame_handler_func(ws_ctx_t *ctx) {
 int ws_handle_connection(client_ctx_t *ctx) {
     info("Upgrading to WebSocket connection");
 
+    if (!ws_sem_init) {
+        ws_sem_init = 1;
+        sem_init(&sem_close_lock, 0, 1);
+    }
+
     // copy proxy connection details
-    proxy_ctx_t *proxy = malloc(sizeof(proxy_ctx_t));
-    memcpy(proxy, ctx->proxy, sizeof(proxy_ctx_t));
+    proxy_ctx_t *proxy = malloc(sizeof(*proxy));
+    memcpy(proxy, ctx->proxy, sizeof(*proxy));
 
     // free proxy connection slot
     ctx->proxy->initialized = 0;
@@ -50,7 +59,7 @@ int ws_handle_connection(client_ctx_t *ctx) {
     ws_ctx_t *a = malloc(sizeof(ws_ctx_t));
     ws_ctx_t *b = malloc(sizeof(ws_ctx_t));
 
-    a->other = b,             b->other = a;
+    a->other  = b,            b->other  = a;
     a->client = ctx,          b->client = ctx;
     a->socket = &ctx->socket, b->socket = &proxy->proxy;
 
@@ -61,8 +70,13 @@ int ws_handle_connection(client_ctx_t *ctx) {
 }
 
 static int ws_frame_handler(ws_ctx_t *ctx) {
+    if (!ctx->other)
+        return 1;
+
     ws_frame frame;
     char buf[CHUNK_SIZE];
+
+    logger_set_prefix("[%s%*s%s]%s", BLD_STR, ADDRSTRLEN, ctx->client->req_host, CLR_STR, ctx->client->log_prefix);
 
     sock *socket = ctx->socket;
     sock *other = (ctx->socket == &ctx->client->socket) ? &ctx->client->proxy->proxy : &ctx->client->socket;
@@ -94,10 +108,24 @@ static int ws_frame_handler(ws_ctx_t *ctx) {
 }
 
 void ws_close(ws_ctx_t *ctx) {
-    ws_ctx_t *other = ctx->other;
-    if (other) {
+    int other_alive = 0;
+    while (sem_wait(&sem_close_lock) != 0) {
+        if (errno == EINTR) {
+            errno = 0;
+            continue;
+        } else {
+            critical("Unable to lock semaphore");
+            return;
+        }
+    }
+    if (ctx->other) {
+        other_alive = 1;
+        ((ws_ctx_t *)ctx->other)->other = NULL;
+    }
+    sem_post(&sem_close_lock);
+
+    if (other_alive) {
         proxy_ctx_t *proxy = ctx->client->proxy;
-        other->other = NULL;
         logger_set_prefix("[%*s]%s", ADDRSTRLEN, ctx->client->socket.s_addr, ctx->client->log_prefix);
 
         proxy->cnx_e = clock_micros();
@@ -106,6 +134,8 @@ void ws_close(ws_ctx_t *ctx) {
 
         sock_close(&proxy->proxy);
         free(ctx->client->proxy);
+        tcp_pre_close(ctx->client);
+    } else {
         tcp_close(ctx->client);
     }
     free(ctx);
