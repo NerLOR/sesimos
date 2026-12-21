@@ -163,7 +163,7 @@ int bouncer_authorize(int cid, const int mode) {
         limit_net_total_1h = 12000, limit_total_1h = 6000, limit_fail_5m = 20;
     } else if (rep >= -1) {
         limit_net_total_1h = 1200, limit_total_1h = 600, limit_fail_5m = 10;
-    } else if (rep >= -5) {
+    } else if (rep > -5) {
         limit_net_total_1h = 300, limit_total_1h = 150, limit_fail_5m = 5;
     } else {
         limit_net_total_1h = 30, limit_total_1h = 15, limit_fail_5m = 0;
