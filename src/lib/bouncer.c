@@ -36,7 +36,7 @@ int bouncer_get_cid(const struct sockaddr_in6 *addr, const char *hostname) {
     const unsigned int a4 = ntohl(addr->sin6_addr.s6_addr32[3]);
     const unsigned short port = ntohs(addr->sin6_port);
     int flags = 0;
-    if (hostname == NULL) {
+    if (hostname == NULL || hostname[0] == 0) {
         flags |= BOUNCER_CID_FLAG_NO_RDNS;
     } else if (strcontains(hostname, "crawl") || strcontains(hostname, "bot") || strcontains(hostname, "search") || strcontains(hostname, "scan") || strcontains(hostname, "spider")) {
         flags |= BOUNCER_CID_FLAG_CRAWLER;
