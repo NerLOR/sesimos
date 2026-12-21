@@ -214,5 +214,7 @@ void bouncer_record(const int cid, const char *method, const status_code_t statu
     if (visits[slot][cid & BOUNCER_CID_MASK_ID][i] != 0xffff)
         visits[slot][cid & BOUNCER_CID_MASK_ID][i]++;
 
+    visits[slot][cid & BOUNCER_CID_MASK_ID][4] |= (cid >> 20) & BOUNCER_FLAG_ODD_PORT;
+
     sem_post(&sem);
 }
