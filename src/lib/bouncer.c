@@ -170,8 +170,12 @@ int bouncer_authorize(int cid, const char *method, const char *uri, const int mo
         limit_net_total_1h = 12000, limit_total_1h = 6000, limit_fail_5m = 20;
     } else if (rep > -2) {
         limit_net_total_1h = 1200, limit_total_1h = 600, limit_fail_5m = 10;
-    } else if (mode == CONFIG_BOUNCER_STRICT && (flags & BOUNCER_FLAG_ODD_PORT)) {
-        limit_net_total_1h = -1, limit_total_1h = -1, limit_fail_5m = -1;
+    } else if (mode == CONFIG_BOUNCER_STRICT) {
+        if (flags & BOUNCER_FLAG_ODD_PORT) {
+            limit_net_total_1h = -1, limit_total_1h = -1, limit_fail_5m = -1;
+        } else {
+            limit_net_total_1h = 2, limit_total_1h = 1, limit_fail_5m = -1;
+        }
     } else if (rep > -5) {
         limit_net_total_1h = 300, limit_total_1h = 150, limit_fail_5m = 5;
     } else {
