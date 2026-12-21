@@ -7,6 +7,8 @@
 #include <semaphore.h>
 #include <string.h>
 
+#include "../logger.h"
+
 
 static const unsigned char IP4_BLOCKS[256] = {
      0 , 'P', 'E', 'N', 'n', 'E', 'D', 'D', 'n', 'n',  0 , 'D', 'n', 'n', 'P', 'n',
@@ -154,13 +156,17 @@ int bouncer_authorize(int cid, const int mode) {
     if (flags & BOUNCER_FLAG_ALTERED) rep += 5;
     if (flags & BOUNCER_FLAG_UNK_HOST) rep -= 1;
 
+    debug("Reputation: %i (%02x, %s)", rep, flags, mode == CONFIG_BOUNCER_LAX ? "lax" : mode == CONFIG_BOUNCER_STRICT ? "strict" : "default");
+
     int limit_net_total_1h, limit_total_1h, limit_fail_5m;
     if (rep >= 0) {
         limit_net_total_1h = 12000, limit_total_1h = 6000, limit_fail_5m = 20;
     } else if (rep >= -1) {
         limit_net_total_1h = 1200, limit_total_1h = 600, limit_fail_5m = 10;
-    } else {
+    } else if (rep >= -5) {
         limit_net_total_1h = 300, limit_total_1h = 150, limit_fail_5m = 5;
+    } else {
+        limit_net_total_1h = 30, limit_total_1h = 15, limit_fail_5m = 0;
     }
 
     const long diff = slot - start;
