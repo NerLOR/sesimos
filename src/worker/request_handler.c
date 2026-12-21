@@ -175,7 +175,7 @@ static int request_handler(client_ctx_t *ctx) {
 
     if (ctx->conf->bouncer != CONFIG_BOUNCER_OFF) {
         int retry_after;
-        if ((retry_after = bouncer_authorize(ctx->cid, ctx->conf->bouncer)) != 0) {
+        if ((retry_after = bouncer_authorize(ctx->cid, req->method, req->uri, ctx->conf->bouncer)) != 0) {
             debug("Client rejected");
             res->status = http_get_status(429);
             if (retry_after > 0) {
@@ -287,6 +287,8 @@ int respond(client_ctx_t *ctx) {
     char buf0[1024];
     char msg_pre_buf_1[4096], msg_pre_buf_2[4096];
     char buffer[CHUNK_SIZE];
+
+    bouncer_record(ctx->cid, ctx->req.method, ctx->res.status->code);
 
     if (!ctx->use_proxy) {
         if (ctx->conf != NULL && ctx->conf->type == CONFIG_TYPE_LOCAL && ctx->uri.is_static && res->status->code == 405) {
@@ -428,8 +430,6 @@ void request_complete(client_ctx_t *ctx) {
     char buf[64];
     ctx->req_e = clock_micros();
     info("Transfer complete: %s", format_duration(ctx->req_e - ctx->req_s, buf));
-
-    bouncer_record(ctx->cid, ctx->req.method, ctx->res.status->code);
 
     if (ctx->conf) {
         char path[256];

@@ -115,10 +115,17 @@ static int bouncer_slot(void) {
     return (int)(slot % BOUNCER_SLOTS);
 }
 
-int bouncer_authorize(int cid, const int mode) {
+int bouncer_authorize(int cid, const char *method, const char *uri, const int mode) {
     const int slot = bouncer_slot();
-    if (cid < 0) return 0;
-    int flags = (cid & ~BOUNCER_CID_MASK_ID) >> 20;
+    if (cid < 0) {
+        return 0;
+    } else if (streq(method, "GET") && uri[0] == '/' && (
+            strstarts(uri, "/.well-known/") || strstarts(uri, "/.sesimos/") ||
+            uri[1] == 0 || streq(uri, "/favicon.ico") || (strends(uri, ".txt") && strlen(uri) <= 16))) {
+        return 0;
+    }
+
+    int flags = cid >> 20;
     cid &= BOUNCER_CID_MASK_ID;
     const int net = cid & 0xfff00;
     int net_success_1h = 0, net_redirect_1h = 0, net_fail_1h = 0, net_other_1h = 0;
