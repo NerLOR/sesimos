@@ -161,6 +161,7 @@ int bouncer_authorize(int cid, const char *method, const char *uri, const int mo
     if (flags & BOUNCER_FLAG_ODD_PORT) rep -= 3;
     if (flags & BOUNCER_FLAG_IPV6) rep += 3;
     if (flags & BOUNCER_FLAG_ALTERED) rep += 5;
+    if (flags & BOUNCER_FLAG_CACHED) rep += 3;
     if (flags & BOUNCER_FLAG_UNK_HOST) rep -= 1;
 
     debug("Reputation: %i (%02x, %s)", rep, flags, mode == CONFIG_BOUNCER_LAX ? "lax" : mode == CONFIG_BOUNCER_STRICT ? "strict" : "default");
@@ -171,7 +172,7 @@ int bouncer_authorize(int cid, const char *method, const char *uri, const int mo
     } else if (rep > -2) {
         limit_net_total_1h = 1200, limit_total_1h = 600, limit_fail_5m = 10;
     } else if (mode == CONFIG_BOUNCER_STRICT) {
-        if (flags & BOUNCER_FLAG_ODD_PORT) {
+        if (flags & BOUNCER_FLAG_ODD_PORT || strlen(uri) > 48) {
             limit_net_total_1h = -1, limit_total_1h = -1, limit_fail_5m = -1;
         } else {
             limit_net_total_1h = 2, limit_total_1h = 1, limit_fail_5m = -1;
@@ -209,6 +210,8 @@ void bouncer_record(const int cid, const char *method, const status_code_t statu
 
     if ((i == 0 && !streq(method, "GET") && !streq(method, "HEAD") && !streq(method, "TRACE")) || status_code == 101)
         visits[slot][cid & BOUNCER_CID_MASK_ID][4] |= BOUNCER_FLAG_ALTERED;
+    if (status_code == 304)
+        visits[slot][cid & BOUNCER_CID_MASK_ID][4] |= BOUNCER_FLAG_CACHED;
     if (status_code == 421)
         visits[slot][cid & BOUNCER_CID_MASK_ID][4] |= BOUNCER_FLAG_UNK_HOST;
     if (visits[slot][cid & BOUNCER_CID_MASK_ID][i] != 0xffff)
