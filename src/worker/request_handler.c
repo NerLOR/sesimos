@@ -99,8 +99,7 @@ static int request_handler(client_ctx_t *ctx) {
     }*/
 
     http_req *req = &ctx->req;
-    ret = http_receive_request(client, req);
-    if (ret != 0) {
+    if ((ret = http_receive_request(client, req)) != 0) {
         ctx->c_keep_alive = 0;
         error("Unable to receive http header");
         sprintf(err_msg, "Unable to receive http header: %s.", error_str(errno, buf0, sizeof(buf0)));
@@ -307,7 +306,7 @@ int respond(client_ctx_t *ctx) {
             if (http_get_header_field(&res->hdr, "Cache-Control") == NULL)
                 http_add_header_field(&res->hdr, "Cache-Control", "no-cache");
 
-            const char *accept = http_get_header_field(&req->hdr, "Accept");
+            const char *accept = req->hdr.fields == NULL ? NULL : http_get_header_field(&req->hdr, "Accept");
             const int html = accept != NULL && strncmp(accept, "text/html", 9) == 0;
             http_add_header_field(&res->hdr, "Content-Type", html ? "text/html; charset=UTF-8" : "text/plain; charset=UTF-8");
 
