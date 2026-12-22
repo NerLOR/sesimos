@@ -194,7 +194,7 @@ int bouncer_authorize(int cid, const char *method, const char *uri, const char *
         if (accept == NULL || accept[0] == 0) rep -= 1;
         if (referer == NULL || referer[0] == 0) rep -= 1;
     }
-    if (success_1h > 2 && success_1h > fail_1h * 2) rep += 3;
+    if (success_1h > 2 && success_1h > fail_1h * 2) rep += 1;
 
     debug("Reputation: %i (%02x, %s)", rep, flags, mode == CONFIG_BOUNCER_LAX ? "lax" : mode == CONFIG_BOUNCER_STRICT ? "strict" : "default");
 
