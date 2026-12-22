@@ -139,7 +139,7 @@ static int bouncer_slot(void) {
     return (int)(slot % BOUNCER_SLOTS);
 }
 
-int bouncer_authorize(int cid, const char *method, const char *uri, const int mode) {
+int bouncer_authorize(int cid, const char *method, const char *uri, const char *accept, const char *ua, const char *referer, const int mode) {
     const int slot = bouncer_slot();
     if (cid < 0) {
         return 0;
@@ -189,6 +189,9 @@ int bouncer_authorize(int cid, const char *method, const char *uri, const int mo
     if (flags & BOUNCER_FLAG_ALTERED) rep += 5;
     if (flags & BOUNCER_FLAG_CACHED) rep += 3;
     if (flags & BOUNCER_FLAG_UNK_HOST) rep -= 1;
+    if (accept == NULL || accept[0] == 0) rep -= 1;
+    if (ua == NULL || ua[0] == 0) rep -= 2;
+    if (referer == NULL || referer[0] == 0) rep -= 1;
 
     debug("Reputation: %i (%02x, %s)", rep, flags, mode == CONFIG_BOUNCER_LAX ? "lax" : mode == CONFIG_BOUNCER_STRICT ? "strict" : "default");
 

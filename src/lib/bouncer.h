@@ -34,7 +34,7 @@ void bouncer_destroy(void);
 
 int bouncer_get_cid(const struct sockaddr_in6 *addr, const char *hostname);
 
-int bouncer_authorize(int cid, const char *method, const char *uri, int mode);
+int bouncer_authorize(int cid, const char *method, const char *uri, const char *accept, const char *ua, const char *referer, int mode);
 
 void bouncer_record(int cid, const char *method, status_code_t status_code);
 

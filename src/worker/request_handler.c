@@ -173,8 +173,11 @@ static int request_handler(client_ctx_t *ctx) {
     }
 
     if (ctx->conf->bouncer != CONFIG_BOUNCER_OFF) {
+        const char *accept = http_get_header_field(&req->hdr, "Accept");
+        const char *ua = http_get_header_field(&req->hdr, "User-Agent");
+        const char *ref = http_get_header_field(&req->hdr, "Referer");
         int retry_after;
-        if ((retry_after = bouncer_authorize(ctx->cid, req->method, req->uri, ctx->conf->bouncer)) != 0) {
+        if ((retry_after = bouncer_authorize(ctx->cid, req->method, req->uri, accept, ua, ref, ctx->conf->bouncer)) != 0) {
             debug("Client rejected");
             res->status = http_get_status(429);
             if (retry_after > 0) {
