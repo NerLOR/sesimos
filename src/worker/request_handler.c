@@ -433,68 +433,78 @@ void request_complete(client_ctx_t *ctx) {
     ctx->req_e = clock_micros();
     info("Transfer complete: %s", format_duration(ctx->req_e - ctx->req_s, buf));
 
+    char path[256];
     if (ctx->conf) {
-        char path[256];
-        sprintf(path, "/var/log/sesimos/%s.access.log", ctx->req_host);
-        FILE *log = fopen(path, "a");
-        if (log) {
-            struct timespec time1, time2;
-            clock_gettime(CLOCK_MONOTONIC, &time1);
-            clock_gettime(CLOCK_REALTIME, &time2);
-            const long diff = (time2.tv_sec - time1.tv_sec) * 1000000 + (time2.tv_nsec - time1.tv_nsec) / 1000;
-            struct tm time_info;
-            const long ts = (ctx->req_s + diff) / 1000000;
-            strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S%z", localtime_r(&ts, &time_info));
+        if (ctx->res.status->code == 429) {
+            sprintf(path, "/var/log/sesimos/%s.%i.log", ctx->req_host, ctx->res.status->code);
+        } else {
+            sprintf(path, "/var/log/sesimos/%s.access.log", ctx->req_host);
+        }
+    } else if (ctx->res.status->code == 421) {
+        sprintf(path, "/var/log/sesimos/%i.log", ctx->res.status->code);
+    } else {
+        path[0] = 0;
+    }
 
-            const char *auth = http_get_header_field(&ctx->req.hdr, "Authorization");
-            char user[256] = {0};
-            if (auth != NULL && strstarts(auth, "Basic ")) {
-                base64_decode(auth + 6, strlen(auth) - 6, user, NULL);
-                char *col = strchr(user, ':');
-                if (col != NULL) col[0] = 0;
-            } else if (auth != NULL && strstarts(auth, "Bearer ")) {
-                const char *per1 = strchr(auth, '.');
-                if (per1 != NULL && per1[1] != 0 && (per1 - auth - 7) / 4 * 3 < sizeof(user) - 1) {
-                    base64_decode(auth + 7, per1 - auth - 7, user, NULL);
-                    if (user[0] == '{') {
-                        const char *per2 = strchr(per1 + 1, '.');
-                        if (per2 != NULL && per2[1] != 0 && (per2 - per1 - 1) / 4 * 3 < sizeof(user) - 1) {
-                            base64_decode(per1 + 1, per2 - per1 - 1, user, NULL);
-                            if (user[0] == '{' && per2[1] != 0) {
-                                const char *per3 = strchr(per2 + 1, '.');
-                                if (per3 == NULL || per3[1] == 0) user[0] = 0;
-                            } else {
-                                user[0] = 0;
-                            }
+    FILE *log = path[0] != 0 ? fopen(path, "a") : NULL;
+    if (log) {
+        struct timespec time1, time2;
+        clock_gettime(CLOCK_MONOTONIC, &time1);
+        clock_gettime(CLOCK_REALTIME, &time2);
+        const long diff = (time2.tv_sec - time1.tv_sec) * 1000000 + (time2.tv_nsec - time1.tv_nsec) / 1000;
+        struct tm time_info;
+        const long ts = (ctx->req_s + diff) / 1000000;
+        strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S%z", localtime_r(&ts, &time_info));
+
+        const char *auth = http_get_header_field(&ctx->req.hdr, "Authorization");
+        char user[256] = {0};
+        if (auth != NULL && strstarts(auth, "Basic ")) {
+            base64_decode(auth + 6, strlen(auth) - 6, user, NULL);
+            char *col = strchr(user, ':');
+            if (col != NULL) col[0] = 0;
+        } else if (auth != NULL && strstarts(auth, "Bearer ")) {
+            const char *per1 = strchr(auth, '.');
+            if (per1 != NULL && per1[1] != 0 && (per1 - auth - 7) / 4 * 3 < sizeof(user) - 1) {
+                base64_decode(auth + 7, per1 - auth - 7, user, NULL);
+                if (user[0] == '{') {
+                    const char *per2 = strchr(per1 + 1, '.');
+                    if (per2 != NULL && per2[1] != 0 && (per2 - per1 - 1) / 4 * 3 < sizeof(user) - 1) {
+                        base64_decode(per1 + 1, per2 - per1 - 1, user, NULL);
+                        if (user[0] == '{' && per2[1] != 0) {
+                            const char *per3 = strchr(per2 + 1, '.');
+                            if (per3 == NULL || per3[1] == 0) user[0] = 0;
                         } else {
                             user[0] = 0;
                         }
                     } else {
                         user[0] = 0;
                     }
+                } else {
+                    user[0] = 0;
                 }
             }
-            for (int i = 0; user[i] != 0; i++) {
-                if (user[i] == '\n' || user[i] == '\r' || user[i] == '\t') user[i] = ' ';
-                else if (user[i] < 0x20 || user[i] == 0x7f) user[i] = 0;
-            }
-            const char *ref = http_get_header_field(&ctx->req.hdr, "Referer");
-            const char *ua = http_get_header_field(&ctx->req.hdr, "User-Agent");
-            const char *loc = http_get_header_field(&ctx->res.hdr, "Location");
-            const char *type = http_get_header_field(&ctx->res.hdr, "Content-Type");
-            const long len = ctx->content_length <= 0 ? ctx->transferred_length : ctx->content_length;
-
-            fprintf(log, "%s %s:%i %s [%s] \"%s %s HTTP/%s\" %i %li %s%s%s %s%s%s %s%s%s %s%s%s\n",
-                ctx->socket.addr, ctx->host, ntohs(ctx->socket._addr.ipv6.sin6_port), user[0] != 0 ? user : "-", buf,
-                ctx->req.method, ctx->req.uri, ctx->req.version, ctx->res.status->code, len,
-                loc != NULL ? "\"" : "", loc != NULL ? loc : "-", loc != NULL ? "\"" : "",
-                type != NULL ? "\"" : "", type != NULL ? type : "-", type != NULL ? "\"" : "",
-                ref != NULL ? "\"" : "", ref != NULL ? ref : "-", ref != NULL ? "\"" : "",
-                ua != NULL ? "\"" : "", ua != NULL ? ua : "-", ua != NULL ? "\"" : "");
-            fclose(log);
         }
-        errno = 0;
+        for (int i = 0; user[i] != 0; i++) {
+            if (user[i] == '\n' || user[i] == '\r' || user[i] == '\t') user[i] = ' ';
+            else if (user[i] < 0x20 || user[i] == 0x7f) user[i] = 0;
+        }
+        const char *ref = http_get_header_field(&ctx->req.hdr, "Referer");
+        const char *ua = http_get_header_field(&ctx->req.hdr, "User-Agent");
+        const char *loc = http_get_header_field(&ctx->res.hdr, "Location");
+        const char *type = http_get_header_field(&ctx->res.hdr, "Content-Type");
+        const long len = ctx->content_length <= 0 ? ctx->transferred_length : ctx->content_length;
+
+        fprintf(log, "%s%s%s %s:%i %s [%s] \"%s %s HTTP/%s\" %i %li %s%s%s %s%s%s %s%s%s %s%s%s\n",
+            ctx->conf ? "" : ctx->req_host, ctx->conf ? "" : " ",
+            ctx->socket.addr, ctx->host, ntohs(ctx->socket._addr.ipv6.sin6_port), user[0] != 0 ? user : "-", buf,
+            ctx->req.method, ctx->req.uri, ctx->req.version, ctx->res.status->code, len,
+            loc != NULL ? "\"" : "", loc != NULL ? loc : "-", loc != NULL ? "\"" : "",
+            type != NULL ? "\"" : "", type != NULL ? type : "-", type != NULL ? "\"" : "",
+            ref != NULL ? "\"" : "", ref != NULL ? ref : "-", ref != NULL ? "\"" : "",
+            ua != NULL ? "\"" : "", ua != NULL ? ua : "-", ua != NULL ? "\"" : "");
+        fclose(log);
     }
+    errno = 0;
 
     if (ctx->file) fclose(ctx->file);
     free(ctx->msg_buf_ptr);
