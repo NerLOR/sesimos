@@ -65,10 +65,9 @@ static int tcp_acceptor(client_ctx_t *ctx) {
         ctx->cid_str[2] = ' ';
         ctx->cid_str[3] = ' ';
         ctx->cid_str[4] = ' ';
-        ctx->cid_str[5] = ' ';
-        ctx->cid_str[6] = 0;
+        ctx->cid_str[5] = 0;
     } else {
-        snprintf(ctx->cid_str, sizeof(ctx->cid_str), "%06x", ctx->cid & 0xffffff);
+        snprintf(ctx->cid_str, sizeof(ctx->cid_str), "%05x", ctx->cid & 0xfffff);
     }
 
     sprintf(ctx->log_prefix, "[%s%4i%s][%s][%*s][%s%5i%s]%s", (int) ctx->socket.enc ? HTTPS_STR : HTTP_STR,
