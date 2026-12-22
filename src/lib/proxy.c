@@ -456,9 +456,10 @@ int proxy_init(proxy_ctx_t **proxy_ptr, http_req *req, http_res *res, http_statu
         }
 
         ret = proxy_peek_response(proxy, &tmp_res, ctx, custom_status, err_msg);
-        http_free_hdr(&tmp_res.hdr);
-        if (ret < 0)
+        if (ret < 0) {
+            http_free_hdr(&tmp_res.hdr);
             return (int) ret;
+        }
 
         if (tmp_res.status->code == 100) {
             if (sock_recv_x(&proxy->proxy, buffer, ret, 0) == -1) {
@@ -477,6 +478,7 @@ int proxy_init(proxy_ctx_t **proxy_ptr, http_req *req, http_res *res, http_statu
         } else {
             ignore_content = 1;
         }
+        http_free_hdr(&tmp_res.hdr);
     }
 
     if (!ignore_content) {
