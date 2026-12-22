@@ -43,13 +43,37 @@ int bouncer_get_cid(const struct sockaddr_in6 *addr, const char *hostname) {
     } else if (strcontains(hostname, "dyn") || strcontains(hostname, "pool") ||
                strcontains(hostname, "cust") || strcontains(hostname, "client") || strcontains(hostname, "retail") ||
                strcontains(hostname, "cpe") || strcontains(hostname, "cpc") ||
-               strcontains(hostname, "broad") || strcontains(hostname, "dsl") || strcontains(hostname, "dial") ||
+               strcontains(hostname, "broad") || strcontains(hostname, "dsl") ||
+               strcontains(hostname, "dial") || strcontains(hostname, "pppoe") ||
                strcontains(hostname, "cable") || strcontains(hostname, "fiber") ||
                strcontains(hostname, "wireless") ||  strcontains(hostname, "mobile") ||
                strcontains(hostname, "static") || strcontains(hostname, "fixed") ||
                strcontains(hostname, "sub") || strcontains(hostname, "abo") ||
-               strcontains(hostname, "speed") || strcontains(hostname, "ips") || strcontains(hostname, "nat")) {
+               strcontains(hostname, "isp") || strcontains(hostname, "ips") || strends(hostname, ".net") ||
+               strcontains(hostname, "speed") || strcontains(hostname, "nat")) {
         flags |= BOUNCER_CID_FLAG_RETAIL;
+    }
+    if (hostname != NULL && hostname[0] != 0 && (
+            strends(hostname, ".net") || strends(hostname, ".eu") ||
+            strends(hostname, ".ad") || strends(hostname, ".at") || strends(hostname, ".ax") ||
+            strends(hostname, ".ba") || strends(hostname, ".be") || strends(hostname, ".bg") ||
+            strends(hostname, ".ch") || strends(hostname, ".cy") || strends(hostname, ".cz") ||
+            strends(hostname, ".de") || strends(hostname, ".dk") || strends(hostname, ".ee") ||
+            strends(hostname, ".es") || strends(hostname, ".fi") || strends(hostname, ".fo") ||
+            strends(hostname, ".fr") || strends(hostname, ".gb") || strends(hostname, ".gg") ||
+            strends(hostname, ".gi") || strends(hostname, ".gr") || strends(hostname, ".hr") ||
+            strends(hostname, ".hu") || strends(hostname, ".ie") || strends(hostname, ".im") ||
+            strends(hostname, ".is") || strends(hostname, ".it") || strends(hostname, ".je") ||
+            strends(hostname, ".li") || strends(hostname, ".lt") || strends(hostname, ".lu") ||
+            strends(hostname, ".lv") || strends(hostname, ".mc") || strends(hostname, ".mt") ||
+            strends(hostname, ".nl") || strends(hostname, ".no") || strends(hostname, ".pl") ||
+            strends(hostname, ".pt") || strends(hostname, ".ro") || strends(hostname, ".se") ||
+            strends(hostname, ".si") || strends(hostname, ".sk") || strends(hostname, ".sm") ||
+            strends(hostname, ".uk") || strends(hostname, ".va"))) {
+        flags |= BOUNCER_CID_FLAG_DOMESTIC;
+    } else if (hostname != NULL && hostname[0] != 0 &&
+            !strends(hostname, ".com") && !strends(hostname, ".org") && !strends(hostname, ".info")) {
+        flags |= BOUNCER_CID_FLAG_FOREIGN;
     }
     if (port < 32768) {
         flags |= BOUNCER_CID_FLAG_ODD_PORT;
@@ -156,6 +180,8 @@ int bouncer_authorize(int cid, const char *method, const char *uri, const int mo
     if (mode == CONFIG_BOUNCER_LAX) rep += 2;
     if (mode == CONFIG_BOUNCER_STRICT) rep -= 1;
     if (flags & BOUNCER_FLAG_NO_RDNS) rep -= 2;
+    else if (~flags & BOUNCER_FLAG_DOMESTIC) rep -= 1;
+    if (flags & BOUNCER_FLAG_FOREIGN) rep -= 1;
     if (flags & BOUNCER_FLAG_CRAWLER) rep -= 1;
     if (flags & BOUNCER_FLAG_RETAIL) rep += 1;
     if (flags & BOUNCER_FLAG_ODD_PORT) rep -= 3;
@@ -172,7 +198,7 @@ int bouncer_authorize(int cid, const char *method, const char *uri, const int mo
     } else if (rep > -2) {
         limit_net_total_1h = 1200, limit_total_1h = 600, limit_fail_5m = 10;
     } else if (mode == CONFIG_BOUNCER_STRICT) {
-        if (flags & BOUNCER_FLAG_ODD_PORT || strlen(uri) > 48) {
+        if (flags & BOUNCER_FLAG_ODD_PORT || flags & BOUNCER_FLAG_FOREIGN || strlen(uri) > 48) {
             limit_net_total_1h = -1, limit_total_1h = -1, limit_fail_5m = -1;
         } else {
             limit_net_total_1h = 2, limit_total_1h = 1, limit_fail_5m = -1;
