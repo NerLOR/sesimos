@@ -75,7 +75,17 @@ const char *sock_error_str(unsigned long err) {
     }
 }
 
-int sock_init(sock *s, int fd, int flags) {
+int sock_accept(const int server_fd, sock *s, const int flags) {
+    socklen_t len = sizeof(s->ipv6_addr);
+    int ret;
+    if ((ret = accept(server_fd, &s->sock_addr, &len)) == -1) {
+        return ret;
+    }
+    sock_init(s, ret, flags);
+    return 0;
+}
+
+int sock_init(sock *s, const int fd, const int flags) {
     if ((flags & SOCK_ENCRYPTED) && (flags & SOCK_PIPE)) {
         errno = EINVAL;
         return -1;
@@ -92,12 +102,15 @@ int sock_init(sock *s, int fd, int flags) {
     s->addr = NULL;
     s->s_addr = NULL;
 
+    socklen_t len = sizeof(s->s_ipv6_addr);
+    getsockname(fd, &s->s_sock_addr, &len);
+
     return 0;
 }
 
 int sock_connect(const char *hostname, unsigned short port, double timeout_sec, char *addr_buf, size_t addr_buf_size) {
     char buf[INET6_ADDRSTRLEN + 1];
-    int ret, fd, e = 0;
+    int ret, fd = -1, e = 0;
     long timeout_micros = (long) (timeout_sec * 1000000L);
     struct addrinfo *result, *rp,
             hints = {
@@ -163,7 +176,7 @@ int sock_reverse_lookup(const sock *s, char *host, size_t host_size) {
     memset(host, 0, host_size);
 
     int ret;
-    if ((ret = getnameinfo(&s->_addr.sock, sizeof(s->_addr), host, host_size, NULL, 0, NI_NAMEREQD)) != 0) {
+    if ((ret = getnameinfo(&s->sock_addr, sizeof(s->ipv6_addr), host, host_size, NULL, 0, NI_NAMEREQD)) != 0) {
         if (ret == EAI_NONAME) {
             return 0;
         } else {

@@ -118,8 +118,8 @@ static void ssl_free() {
 }
 
 static void accept_cb(void *arg) {
-    int i = (int) (((int *) arg) - sockets);
-    int fd = sockets[i];
+    const int i = (int) (((int *) arg) - sockets);
+    const int fd = sockets[i];
 
     client_ctx_t *client_ctx = malloc(sizeof(client_ctx_t));
     if (client_ctx == NULL) {
@@ -128,18 +128,15 @@ static void accept_cb(void *arg) {
         return;
     }
     sock *client = &client_ctx->socket;
-
     client->ctx = contexts[0];
-    socklen_t addr_len = sizeof(client->_addr);
-    int client_fd = accept(fd, &client->_addr.sock, &addr_len);
-    if (client_fd < 0) {
+
+    if (sock_accept(fd, client, (i == 1) ? SOCK_ENCRYPTED : 0) == -1) {
         critical("Unable to accept connection");
         free(client_ctx);
         terminate_gracefully(0);
         return;
     }
 
-    sock_init(client, client_fd, (i == 1) ? SOCK_ENCRYPTED : 0);
     client_ctx->cnx_s = client->ts_start;
     client_ctx->cnx_e = -1, client_ctx->req_s = -1, client_ctx->req_e = -1, client_ctx->res_ts = -1;
 
@@ -172,8 +169,8 @@ static void accept_cb(void *arg) {
 }
 
 static void accept_err_cb(void *arg) {
-    int i = (int) (((int *) arg) - sockets);
-    int fd = sockets[i];
+    const int i = (int) (((int *) arg) - sockets);
+    const int fd = sockets[i];
     // TODO accept error callback
 }
 

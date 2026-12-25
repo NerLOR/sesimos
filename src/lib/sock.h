@@ -25,9 +25,13 @@ typedef struct {
     unsigned int enc:1, pipe:1;
     int socket;
     union {
-        struct sockaddr sock;
-        struct sockaddr_in6 ipv6;
-    } _addr;
+        struct sockaddr sock_addr;
+        struct sockaddr_in6 ipv6_addr;
+    };
+    union {
+        struct sockaddr s_sock_addr;
+        struct sockaddr_in6 s_ipv6_addr;
+    };
     char *addr, *s_addr;
     SSL_CTX *ctx;
     SSL *ssl;
@@ -37,6 +41,8 @@ typedef struct {
 void sock_error(sock *s, int ret);
 
 const char *sock_error_str(unsigned long err);
+
+int sock_accept(int server_fd, sock *s, int flags);
 
 int sock_init(sock *s, int fd, int flags);
 
