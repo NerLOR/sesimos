@@ -187,7 +187,7 @@ int strcpy_rem_webroot(char *dst, const char *src, const char *webroot) {
         return 0;
 
     while ((pos = strstr(dst, webroot)) != NULL) {
-        strcpy(pos, pos + webroot_len);
+        memmove(pos, pos + webroot_len, strlen(pos + webroot_len) + 1);
     }
 
     return 0;
