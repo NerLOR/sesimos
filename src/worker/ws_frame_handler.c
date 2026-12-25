@@ -108,7 +108,6 @@ static int ws_frame_handler(ws_ctx_t *ctx) {
 }
 
 void ws_close(ws_ctx_t *ctx) {
-    int other_alive = 0;
     while (sem_wait(&sem_close_lock) != 0) {
         if (errno == EINTR) {
             errno = 0;
@@ -118,13 +117,9 @@ void ws_close(ws_ctx_t *ctx) {
             return;
         }
     }
-    if (ctx->other) {
-        other_alive = 1;
-        ((ws_ctx_t *)ctx->other)->other = NULL;
-    }
-    sem_post(&sem_close_lock);
 
-    if (other_alive) {
+    if (ctx->other) {
+        ((ws_ctx_t *)ctx->other)->other = NULL;
         proxy_ctx_t *proxy = ctx->client->proxy;
         logger_set_prefix("[%*s]%s", ADDRSTRLEN, ctx->client->socket.s_addr, ctx->client->log_prefix);
 
@@ -138,6 +133,9 @@ void ws_close(ws_ctx_t *ctx) {
     } else {
         tcp_close(ctx->client);
     }
+
+    sem_post(&sem_close_lock);
+
     free(ctx);
     errno = 0;
 }
