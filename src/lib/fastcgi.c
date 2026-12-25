@@ -111,7 +111,7 @@ int fastcgi_init(fastcgi_cnx_t *conn, int mode, unsigned int req_num, const sock
     if (fastcgi_send_data(conn, FCGI_BEGIN_REQUEST, sizeof(begin), &begin) == -1)
         return -1;
 
-    char param_buf[4096], buf0[256], *param_ptr = param_buf;
+    char param_buf[4096], buf0[512], *param_ptr = param_buf;
     param_ptr = fastcgi_add_param(param_ptr, "REDIRECT_STATUS", "CGI");
     param_ptr = fastcgi_add_param(param_ptr, "DOCUMENT_ROOT", uri->webroot);
     param_ptr = fastcgi_add_param(param_ptr, "GATEWAY_INTERFACE", "CGI/1.1");
@@ -148,7 +148,7 @@ int fastcgi_init(fastcgi_cnx_t *conn, int mode, unsigned int req_num, const sock
 
     param_ptr = fastcgi_add_param(param_ptr, "QUERY_STRING", uri->query != NULL ? uri->query : "");
     if (uri->pathinfo != NULL && strlen(uri->pathinfo) > 0) {
-        sprintf(buf0, "/%s", uri->pathinfo);
+        snprintf(buf0, sizeof(buf0), "/%s", uri->pathinfo);
     } else {
         buf0[0] = 0;
     }
