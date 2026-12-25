@@ -23,7 +23,7 @@
 
 typedef struct {
     unsigned int enc:1, pipe:1;
-    int socket;
+    volatile int socket;
     union {
         struct sockaddr sock_addr;
         struct sockaddr_in6 ipv6_addr;

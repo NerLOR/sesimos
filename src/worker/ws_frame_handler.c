@@ -128,10 +128,10 @@ void ws_close(ws_ctx_t *ctx) {
         info("Closing WebSocket connection (%s)", format_duration(proxy->cnx_e - proxy->cnx_s, buf));
 
         sock_close(&proxy->proxy);
-        free(ctx->client->proxy);
         tcp_pre_close(ctx->client);
     } else {
         tcp_close(ctx->client);
+        free(ctx->client->proxy);
     }
 
     sem_post(&sem_close_lock);
