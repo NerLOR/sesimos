@@ -130,8 +130,8 @@ void ws_close(ws_ctx_t *ctx) {
         sock_close(&proxy->proxy);
         tcp_pre_close(ctx->client);
     } else {
-        tcp_close(ctx->client);
         free(ctx->client->proxy);
+        tcp_close(ctx->client);
     }
 
     sem_post(&sem_close_lock);
