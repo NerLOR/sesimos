@@ -41,16 +41,21 @@ int bouncer_get_cid(const struct sockaddr_in6 *addr, const char *hostname) {
     } else if (strcontains(hostname, "crawl") || strcontains(hostname, "bot") || strcontains(hostname, "search") || strcontains(hostname, "scan") || strcontains(hostname, "spider")) {
         flags |= BOUNCER_CID_FLAG_CRAWLER;
     } else if (strcontains(hostname, "dyn") || strcontains(hostname, "pool") ||
-               strcontains(hostname, "cust") || strcontains(hostname, "client") || strcontains(hostname, "retail") ||
+               strcontains(hostname, "cust") || strcontains(hostname, "client") ||
+               strcontains(hostname, "retail") || strcontains(hostname, "tenant") ||
+               strcontains(hostname, "user") ||
                strcontains(hostname, "cpe") || strcontains(hostname, "cpc") ||
                strcontains(hostname, "broad") || strcontains(hostname, "dsl") ||
-               strcontains(hostname, "dial") || strcontains(hostname, "pppoe") ||
-               strcontains(hostname, "cable") || strcontains(hostname, "fiber") ||
+               strcontains(hostname, "dial") || strcontains(hostname, "ppp") ||
+               strcontains(hostname, "cable") ||
+               strcontains(hostname, "fiber") || strcontains(hostname, "ftt") ||
                strcontains(hostname, "wireless") ||  strcontains(hostname, "mobile") ||
                strcontains(hostname, "static") || strcontains(hostname, "fixed") ||
                strcontains(hostname, "sub") || strcontains(hostname, "abo") ||
-               strcontains(hostname, "isp") || strcontains(hostname, "ips") || strends(hostname, ".net") ||
-               strcontains(hostname, "speed") || strcontains(hostname, "nat")) {
+               strcontains(hostname, "isp") || strcontains(hostname, "ips") ||
+               strcontains(hostname, "tel") || strends(hostname, ".net") ||
+               strcontains(hostname, "speed") ||
+               strcontains(hostname, "nat") || strcontains(hostname, "cgn")) {
         flags |= BOUNCER_CID_FLAG_RETAIL;
     }
     if (hostname != NULL && hostname[0] != 0 && (
