@@ -201,8 +201,6 @@ int bouncer_authorize(int cid, const char *method, const char *uri, const char *
     }
     if (success_1h > 2 && success_1h > fail_1h * 2) rep += 1;
 
-    debug("Reputation: %i (%02x, %s)", rep, flags, mode == CONFIG_BOUNCER_LAX ? "lax" : mode == CONFIG_BOUNCER_STRICT ? "strict" : "default");
-
     int limit_net_total_1h, limit_total_1h, limit_fail_5m;
     if (rep > 0 || (mode != CONFIG_BOUNCER_STRICT && rep == 0)) {
         limit_net_total_1h = 12000, limit_total_1h = 6000, limit_fail_5m = 20;
@@ -214,7 +212,7 @@ int bouncer_authorize(int cid, const char *method, const char *uri, const char *
         if (flags & BOUNCER_FLAG_ODD_PORT || flags & BOUNCER_FLAG_FOREIGN) {
             limit_net_total_1h = -1, limit_total_1h = -1, limit_fail_5m = -1;
         } else {
-            limit_net_total_1h = 4, limit_total_1h = 2, limit_fail_5m = 0;
+            limit_net_total_1h = 12, limit_total_1h = 6, limit_fail_5m = 0;
         }
     } else if (rep > -5) {
         limit_net_total_1h = 300, limit_total_1h = 150, limit_fail_5m = 5;
@@ -226,6 +224,10 @@ int bouncer_authorize(int cid, const char *method, const char *uri, const char *
     const int mult = diff < 15 ? 4 : diff < 25 ? 3 : diff < 35 ? 2 : 1;
     const int net_total_1h = (net_success_1h + net_redirect_1h + net_fail_1h + net_other_1h) * mult;
     const int total_1h = (success_1h + redirect_1h + fail_1h + other_1h) * mult;
+
+    debug("Reputation: %i (%03x, %s), #reqs: %i/%i (%i/%i), %i/%i;%i", rep, flags,
+        mode == CONFIG_BOUNCER_LAX ? "lax" : mode == CONFIG_BOUNCER_STRICT ? "strict" : "default",
+        total_1h, limit_total_1h, net_total_1h, limit_net_total_1h, fail_5m, limit_fail_5m, success_5m);
 
     if (net_total_1h > limit_net_total_1h || total_1h > limit_total_1h) {
         return 3600;
