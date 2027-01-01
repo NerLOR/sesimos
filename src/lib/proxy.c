@@ -680,18 +680,20 @@ void proxy_close(proxy_ctx_t *ctx) {
     }
 
     if (ctx->initialized) {
+        ctx->initialized = 0;
+
         ctx->cnx_e = clock_micros();
         char buf[32];
         info(BLUE_STR "Closing proxy connection %i/%i (%s)",
              (ctx - proxies) % MAX_PROXY_CNX_PER_HOST, MAX_PROXY_CNX_PER_HOST,
              format_duration(ctx->cnx_e - ctx->cnx_s, buf));
+
+        sock_close(&ctx->proxy);
+        ctx->http_timeout = 0;
+        ctx->cnx_e = 0, ctx->cnx_s = 0;
+        ctx->client = NULL;
+        ctx->host = NULL;
     }
 
-    sock_close(&ctx->proxy);
-    ctx->initialized = 0;
-    ctx->http_timeout = 0;
-    ctx->cnx_e = 0, ctx->cnx_s = 0;
-    ctx->client = NULL;
-    ctx->host = NULL;
     errno = 0;
 }
