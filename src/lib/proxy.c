@@ -455,19 +455,13 @@ int proxy_init(proxy_ctx_t **proxy_ptr, http_req *req, http_res *res, http_statu
             return -1;
         }
 
-        ret = proxy_peek_response(proxy, &tmp_res, ctx, custom_status, err_msg);
+        ret = proxy_recv_response(proxy, &tmp_res, ctx, custom_status, err_msg);
         if (ret < 0) {
             http_free_hdr(&tmp_res.hdr);
             return (int) ret;
         }
 
         if (tmp_res.status->code == 100) {
-            if (sock_recv_x(&proxy->proxy, buffer, ret, 0) == -1) {
-                res->status = http_get_status(502);
-                ctx->origin = SERVER_RES;
-                error("Unable to receive from server");
-                return -1;
-            }
             info("%s -> %03i %s%s", http_get_status_color(tmp_res.status->code), tmp_res.status->code, tmp_res.status->msg, CLR_STR);
             if (http_send_response(client, &tmp_res) != 0) {
                 res->status = http_get_status(400);
@@ -522,14 +516,9 @@ int proxy_init(proxy_ctx_t **proxy_ptr, http_req *req, http_res *res, http_statu
     }
 
     while (1) {
-        ret = proxy_peek_response(proxy, res, ctx, custom_status, err_msg);
+        ret = proxy_recv_response(proxy, res, ctx, custom_status, err_msg);
         if (ret < 0) {
             return (int) ret;
-        } else if (sock_recv_x(&proxy->proxy, buffer, ret, 0) == -1) {
-            res->status = http_get_status(502);
-            ctx->origin = SERVER_RES;
-            error("Unable to receive from server");
-            return -1;
         }
         if (res->status->code == 100) {
             info("%s -> %03i %s%s", http_get_status_color(res->status->code), res->status->code, res->status->msg, CLR_STR);
@@ -560,25 +549,30 @@ int proxy_init(proxy_ctx_t **proxy_ptr, http_req *req, http_res *res, http_statu
     return 0;
 }
 
-int proxy_peek_response(proxy_ctx_t *proxy, http_res *res, http_status_ctx *ctx, http_status *custom_status, char *err_msg) {
+int proxy_recv_response(proxy_ctx_t *proxy, http_res *res, http_status_ctx *ctx, http_status *custom_status, char *err_msg) {
     char buffer[CHUNK_SIZE], err_buf[256];
-    long ret;
+    long received = 0, header_len;
 
-    ret = sock_recv(&proxy->proxy, buffer, sizeof(buffer) - 1, MSG_PEEK);
-    if (ret <= 0) {
-        int e_sys = error_get_sys(), e_ssl = error_get_ssl();
-        if (e_sys == EAGAIN || e_sys == EINPROGRESS || e_ssl == SSL_ERROR_WANT_READ || e_ssl == SSL_ERROR_WANT_WRITE) {
-            res->status = http_get_status(504);
-            ctx->origin = SERVER_RES;
-        } else {
-            res->status = http_get_status(502);
-            ctx->origin = SERVER_RES;
+    do {
+        const long ret = sock_recv(&proxy->proxy, buffer + received, sizeof(buffer) - received - 1, MSG_PEEK);
+        if (ret <= 0) {
+            const int e_sys = error_get_sys(), e_ssl = error_get_ssl();
+            if (e_sys == EAGAIN || e_sys == EINPROGRESS || e_ssl == SSL_ERROR_WANT_READ || e_ssl == SSL_ERROR_WANT_WRITE) {
+                res->status = http_get_status(504);
+                ctx->origin = SERVER_RES;
+            } else {
+                res->status = http_get_status(502);
+                ctx->origin = SERVER_RES;
+            }
+            error("Unable to receive response from server");
+            sprintf(err_msg, "Unable to receive response from server: %s.", error_str(errno, err_buf, sizeof(err_buf)));
+            return -1;
         }
-        error("Unable to receive response from server");
-        sprintf(err_msg, "Unable to receive response from server: %s.", error_str(errno, err_buf, sizeof(err_buf)));
-        return -1;
-    }
-    buffer[ret] = 0;
+        received += ret;
+        buffer[received] = 0;
+        header_len = strstr(buffer, "\r\n\r\n") - buffer + 4;
+        sock_recv_x(&proxy->proxy, buffer + received, header_len <= 0 ? ret : ret - (received - header_len), 0);
+    } while (header_len <= 0 && received < sizeof(buffer) - 1);
 
     if (sock_set_socket_timeout(&proxy->proxy, SOCKET_TIMEOUT) != 0) {
         res->status = http_get_status(500);
@@ -586,9 +580,6 @@ int proxy_peek_response(proxy_ctx_t *proxy, http_res *res, http_status_ctx *ctx,
         error("Unable to set timeout for reverse proxy socket");
         return -1;
     }
-
-    char *buf = buffer;
-    unsigned short header_len = (unsigned short) (strstr(buffer, "\r\n\r\n") - buffer + 4);
 
     if (header_len <= 0) {
         res->status = http_get_status(502);
@@ -598,6 +589,7 @@ int proxy_peek_response(proxy_ctx_t *proxy, http_res *res, http_status_ctx *ctx,
         return -2;
     }
 
+    char *buf = buffer;
     for (int i = 0; i < header_len; i++) {
         if ((buf[i] >= 0x00 && buf[i] <= 0x1F && buf[i] != '\r' && buf[i] != '\n') || buf[i] == 0x7F) {
             res->status = http_get_status(502);
@@ -655,7 +647,7 @@ int proxy_peek_response(proxy_ctx_t *proxy, http_res *res, http_status_ctx *ctx,
         }
         ptr = pos0 + 2;
     }
-    return header_len;
+    return (int)header_len;
 }
 
 long proxy_send(proxy_ctx_t *proxy, sock *client, unsigned long len_to_send, int flags) {
