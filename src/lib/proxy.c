@@ -568,10 +568,10 @@ int proxy_recv_response(proxy_ctx_t *proxy, http_res *res, http_status_ctx *ctx,
             sprintf(err_msg, "Unable to receive response from server: %s.", error_str(errno, err_buf, sizeof(err_buf)));
             return -1;
         }
-        received += ret;
-        buffer[received] = 0;
+        buffer[received + ret] = 0;
         header_len = strstr(buffer, "\r\n\r\n") - buffer + 4;
-        sock_recv_x(&proxy->proxy, buffer + received, header_len <= 0 ? ret : ret - (received - header_len), 0);
+        sock_recv_x(&proxy->proxy, buffer + received, header_len <= 0 ? ret : header_len - received, 0);
+        received += ret;
     } while (header_len <= 0 && received < sizeof(buffer) - 1);
 
     if (sock_set_socket_timeout(&proxy->proxy, SOCKET_TIMEOUT) != 0) {

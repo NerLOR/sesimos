@@ -246,10 +246,10 @@ int http_receive_request(sock *client, http_req *req) {
         const long ret = sock_recv(client, buf + received, sizeof(buf) - received - 1, MSG_PEEK);
         if (ret <= 0)
             return -1;
-        received += ret;
-        buf[received] = 0;
+        buf[received + ret] = 0;
         header_len = strstr(buf, "\r\n\r\n") - buf + 4;
-        sock_recv_x(client, buf + received, header_len <= 0 ? ret : ret - (received - header_len), 0);
+        sock_recv_x(client, buf + received, header_len <= 0 ? ret : header_len - received, 0);
+        received += ret;
     } while (header_len <= 0 && received < sizeof(buf) - 1);
 
     if ((header_len = http_parse_request(buf, req)) < 0)
