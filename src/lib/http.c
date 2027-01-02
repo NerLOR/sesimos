@@ -235,26 +235,25 @@ int http_parse_request(char *buf, http_req *req) {
 }
 
 int http_receive_request(sock *client, http_req *req) {
-    long rcv_len;
-    char buf[CLIENT_MAX_HEADER_SIZE];
-    memset(buf, 0, sizeof(buf));
+    char buf[CLIENT_MAX_HEADER_SIZE] = {0};
     memset(req->method, 0, sizeof(req->method));
     memset(req->version, 0, sizeof(req->version));
     req->uri = NULL;
     http_init_hdr(&req->hdr);
 
-    rcv_len = sock_recv(client, buf, CLIENT_MAX_HEADER_SIZE - 1, MSG_PEEK);
-    if (rcv_len <= 0)
-        return -1;
+    long received = 0, header_len;
+    do {
+        const long ret = sock_recv(client, buf + received, sizeof(buf) - received - 1, MSG_PEEK);
+        if (ret <= 0)
+            return -1;
+        received += ret;
+        buf[received] = 0;
+        header_len = strstr(buf, "\r\n\r\n") - buf + 4;
+        sock_recv_x(client, buf + received, header_len <= 0 ? ret : ret - (received - header_len), 0);
+    } while (header_len <= 0 && received < sizeof(buf) - 1);
 
-    buf[rcv_len] = 0;
-
-    long header_len = http_parse_request(buf, req);
-    if (header_len < 0)
+    if ((header_len = http_parse_request(buf, req)) < 0)
         return (int) -header_len;
-
-    if (sock_recv_x(client, buf, header_len, 0) == -1)
-        return -1;
 
     return 0;
 }
