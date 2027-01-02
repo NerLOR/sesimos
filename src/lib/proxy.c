@@ -253,7 +253,7 @@ int proxy_request_header(http_req *req, sock *sock) {
 }
 
 int proxy_response_header(http_req *req, http_res *res, host_config_t *conf) {
-    char buf1[256], buf2[256];
+    char buf1[1024], buf2[256];
     int p_len;
 
     const char *via = http_get_header_field(&res->hdr, "Via");
